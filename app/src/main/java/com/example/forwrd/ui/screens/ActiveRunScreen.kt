@@ -21,6 +21,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.forwrd.ui.theme.DarkGreen
 import com.example.forwrd.ui.theme.ForwrdTheme
 import com.example.forwrd.ui.theme.MintGreen
@@ -37,18 +40,29 @@ import com.example.forwrd.ui.theme.MutedGreen
 import com.example.forwrd.ui.theme.OffWhite
 import com.example.forwrd.ui.theme.Orange
 import com.example.forwrd.ui.theme.SageGreen
+import com.example.forwrd.ui.viewmodel.RunUiState
+import com.example.forwrd.ui.viewmodel.RunViewModel
+import java.util.Locale
 
 @Composable
-fun ActiveRunScreen(onFinishClicked: () -> Unit = {}) {
+fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel = viewModel()) {
+    val runUiState by runViewModel.uiState.collectAsState()
     var showFinishDialogue by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        runViewModel.startRun()
+    }
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         RunHeader()
         Spacer(modifier = Modifier.height(24.dp))
         RunMap()
         Spacer(modifier = Modifier.height(24.dp))
-        RunMetrics()
+        RunMetrics(runUiState = runUiState)
         Spacer(modifier = Modifier.height(40.dp))
-        RunControls(onFinishClicked = {showFinishDialogue = true})
+        RunControls(isPaused = runUiState.isPaused,
+            onPauseClicked = {if (runUiState.isPaused) {
+                runViewModel.resumeRun()}
+                             else {runViewModel.pauseRun()}},
+        onFinishClicked= {showFinishDialogue = true})
     }
     if (showFinishDialogue) {
         AlertDialog(onDismissRequest = {showFinishDialogue = false},
@@ -64,6 +78,7 @@ fun ActiveRunScreen(onFinishClicked: () -> Unit = {}) {
                 Button(
                     onClick = {
                         showFinishDialogue = false
+                        runViewModel.finishRun()
                         onFinishClicked()
                     },
                     shape = RoundedCornerShape(8.dp),
@@ -109,11 +124,14 @@ fun RunMap () {
 }
 
 @Composable
-fun RunMetrics () {
+fun RunMetrics (runUiState: RunUiState) {
+    val distanceMiles = runUiState.distanceMeters / 1609.344
+    val minutes = runUiState.elapsedSeconds / 60
+    val seconds = runUiState.elapsedSeconds % 60
     Column(modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = "2.46 mi",
+            text = String.format(Locale.US, "%.2f mi", distanceMiles),
             fontSize = 40.sp,
             color = OffWhite
         )
@@ -130,7 +148,7 @@ fun RunMetrics () {
                     color = MutedGreen
                 )
                 Text(
-                    text = "21:32",
+                    String.format(Locale.US,"%02d:%02d", minutes, seconds),
                     fontSize = 28.sp,
                     color = OffWhite
                 )
@@ -142,7 +160,7 @@ fun RunMetrics () {
                         color = MutedGreen
                     )
                     Text(
-                        text = "8:45 / mi",
+                        text = "--:-- / mi",
                         fontSize = 28.sp,
                         color = OffWhite
                     )
@@ -152,14 +170,14 @@ fun RunMetrics () {
 }
 
 @Composable
-fun RunControls (onFinishClicked: () -> Unit) {
+fun RunControls (isPaused: Boolean, onPauseClicked: () -> Unit, onFinishClicked: () -> Unit) {
 Row(modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(space = 35.dp,
         alignment = Alignment.CenterHorizontally)) {
-    Button(onClick = {}, modifier = Modifier.width(140.dp).height(52.dp),
+    Button(onClick = onPauseClicked, modifier = Modifier.width(140.dp).height(52.dp),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = SageGreen, contentColor = DarkGreen)) {
-        Text(text = "pause",
+        Text(text = if (isPaused) "resume" else "pause",
             fontSize = 22.sp)
     }
     Button(onClick = onFinishClicked, modifier = Modifier.width(140.dp).height(52.dp),
