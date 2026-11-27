@@ -48,6 +48,7 @@ import java.util.Locale
 fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel = viewModel()) {
     val runUiState by runViewModel.uiState.collectAsState()
     var showFinishDialogue by remember { mutableStateOf(false) }
+    var wasPaused by remember {mutableStateOf(false)}
     LaunchedEffect(Unit) {
         runViewModel.startRun()
     }
@@ -62,10 +63,15 @@ fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel
             onPauseClicked = {if (runUiState.isPaused) {
                 runViewModel.resumeRun()}
                              else {runViewModel.pauseRun()}},
-        onFinishClicked= {showFinishDialogue = true})
+        onFinishClicked= {wasPaused = runUiState.isPaused
+            runViewModel.pauseRun()
+            showFinishDialogue = true})
     }
     if (showFinishDialogue) {
-        AlertDialog(onDismissRequest = {showFinishDialogue = false},
+        AlertDialog(onDismissRequest = {showFinishDialogue = false
+                                       if (!wasPaused) {
+                                           runViewModel.resumeRun()
+                                       }},
             containerColor = MintGreen,
             titleContentColor = DarkGreen,
             textContentColor = DarkGreen,
@@ -91,7 +97,10 @@ fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel
                 }
             },
             dismissButton = {
-                TextButton(onClick = {showFinishDialogue = false}) {
+                TextButton(onClick = {showFinishDialogue = false
+                if (!wasPaused) {
+                    runViewModel.resumeRun()
+                }}) {
                     Text(
                         text = "cancel",
                         color = DarkGreen
