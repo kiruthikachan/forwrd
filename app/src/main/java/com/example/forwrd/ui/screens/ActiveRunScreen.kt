@@ -94,6 +94,7 @@ fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel
                 Log.d("RunLocation", "Latitude: ${location.latitude}")
                 Log.d("RunLocation", "Longitude: ${location.longitude}")
                 runViewModel.updateLocation(location)
+                Log.d("RunLocation", "Routes: ${runViewModel.uiState.value.routes.size}")
             }
         }
 

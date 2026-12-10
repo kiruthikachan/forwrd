@@ -4,6 +4,7 @@ import android.location.Location
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.forwrd.data.Routes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,11 +22,13 @@ class RunViewModel : ViewModel() {
     private var startTime: Long = 0L
     private var accumulatedTime: Long = 0L
     private var previousLocation: Location? = null
+    private var currentSegment = 0
 
     fun startRun () {
         if(_uiState.value.isRunning) return
         accumulatedTime = 0L
         previousLocation = null
+        currentSegment = 0
         startTime = SystemClock.elapsedRealtime()
         _uiState.value = RunUiState(isRunning = true, startTimestamp = System.currentTimeMillis())
         startTimer()
@@ -44,6 +47,7 @@ class RunViewModel : ViewModel() {
     fun resumeRun () {
         //exits if no active session or session not paused
         if(!_uiState.value.isRunning || !_uiState.value.isPaused) return
+        currentSegment ++
         startTime = SystemClock.elapsedRealtime()
         _uiState.update { currentState -> currentState.copy(isPaused = false) }
         startTimer()
@@ -64,14 +68,22 @@ class RunViewModel : ViewModel() {
         }
 
         val previous = previousLocation
+        var distance = 0.0
 
         if (previous != null) {
-            val distance = previous.distanceTo(location).toDouble()
-
-            _uiState.update { currentState ->
-                currentState.copy(distanceMeters = currentState.distanceMeters + distance)
-            }
+            distance = previous.distanceTo(location).toDouble()
         }
+
+        val routes = Routes(
+            latitude = location.latitude,
+            longitude = location.longitude,
+            timestamp = location.time,
+            segment = currentSegment)
+            _uiState.update {
+                currentState ->
+                currentState.copy(distanceMeters = currentState.distanceMeters + distance, routes = currentState.routes + routes)
+            }
+
         previousLocation = location
     }
 
