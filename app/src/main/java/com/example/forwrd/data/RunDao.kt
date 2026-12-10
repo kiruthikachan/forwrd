@@ -12,7 +12,7 @@ interface RunDao {
     suspend fun insertRun(run: RunEntity) : Long
 
     @Insert
-    suspend fun insertRouts(routes: List<RouteEntity>)
+    suspend fun insertRoutes(routes: List<RouteEntity>)
 
     @Query("SELECT * FROM runs WHERE userId = :userId ORDER BY startTimeStamp DESC")
     fun getAllRuns(userId: String) : Flow<List<RunEntity>>
@@ -21,7 +21,7 @@ interface RunDao {
     fun getRun (runId: Int, userId: String): Flow<RunEntity?>
 
     @Query("SELECT * FROM routes WHERE runId = :runId AND runId IN (SELECT id FROM runs WHERE userId = :userId) ORDER BY id ASC")
-    fun getRouts(runId: Int, userId: String): Flow<List<RouteEntity>>
+    fun getRoutes(runId: Int, userId: String): Flow<List<RouteEntity>>
 
     @Delete
     suspend fun deleteRun(run: RunEntity)
