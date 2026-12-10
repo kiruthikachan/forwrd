@@ -1,5 +1,6 @@
 package com.example.forwrd.ui.viewmodel
 
+import android.location.Location
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,10 +20,12 @@ class RunViewModel : ViewModel() {
     private var timerJob: Job?=null
     private var startTime: Long = 0L
     private var accumulatedTime: Long = 0L
+    private var previousLocation: Location? = null
 
     fun startRun () {
         if(_uiState.value.isRunning) return
         accumulatedTime = 0L
+        previousLocation = null
         startTime = SystemClock.elapsedRealtime()
         _uiState.value = RunUiState(isRunning = true, startTimestamp = System.currentTimeMillis())
         startTimer()
@@ -34,6 +37,7 @@ class RunViewModel : ViewModel() {
         //calc how much time passed since start + to accum. time
         accumulatedTime += SystemClock.elapsedRealtime() - startTime
         timerJob?.cancel()
+        previousLocation = null
         _uiState.update { currentState -> currentState.copy(isPaused = true, elapsedSeconds = accumulatedTime/1000) }
     }
 
@@ -52,6 +56,23 @@ class RunViewModel : ViewModel() {
         }
         timerJob?.cancel()
         _uiState.update { currentState -> currentState.copy(isPaused = false, isRunning = false) }
+    }
+
+    fun updateLocation(location: Location) {
+        if (!_uiState.value.isRunning || _uiState.value.isPaused) {
+            return
+        }
+
+        val previous = previousLocation
+
+        if (previous != null) {
+            val distance = previous.distanceTo(location).toDouble()
+
+            _uiState.update { currentState ->
+                currentState.copy(distanceMeters = currentState.distanceMeters + distance)
+            }
+        }
+        previousLocation = location
     }
 
     private fun startTimer() {

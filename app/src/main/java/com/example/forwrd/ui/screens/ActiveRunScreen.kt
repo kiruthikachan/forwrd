@@ -51,6 +51,8 @@ import com.example.forwrd.ui.theme.Orange
 import com.example.forwrd.ui.theme.SageGreen
 import com.example.forwrd.ui.viewmodel.RunUiState
 import com.example.forwrd.ui.viewmodel.RunViewModel
+import com.example.forwrd.ui.viewmodel.calculatePace
+import com.example.forwrd.ui.viewmodel.calculateDistanceMiles
 import java.util.Locale
 
 @Composable
@@ -91,6 +93,7 @@ fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel
             locationTracker.startTracking { location ->
                 Log.d("RunLocation", "Latitude: ${location.latitude}")
                 Log.d("RunLocation", "Longitude: ${location.longitude}")
+                runViewModel.updateLocation(location)
             }
         }
 
@@ -180,9 +183,17 @@ fun RunMap () {
 
 @Composable
 fun RunMetrics (runUiState: RunUiState) {
-    val distanceMiles = runUiState.distanceMeters / 1609.344
+    val distanceMiles = calculateDistanceMiles(runUiState.distanceMeters)
     val minutes = runUiState.elapsedSeconds / 60
     val seconds = runUiState.elapsedSeconds % 60
+
+    var pace = "--:-- / mi"
+    if (distanceMiles > 0) {
+        val paceSeconds = calculatePace(runUiState.elapsedSeconds, distanceMiles)
+        val paceMinutes = paceSeconds / 60
+        val remainingSeconds = paceSeconds % 60
+        pace = String.format(Locale.US, "%02d:%02d / mi", paceMinutes, remainingSeconds)
+    }
     Column(modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
@@ -215,7 +226,7 @@ fun RunMetrics (runUiState: RunUiState) {
                         color = MutedGreen
                     )
                     Text(
-                        text = "--:-- / mi",
+                        text = pace,
                         fontSize = 28.sp,
                         color = OffWhite
                     )
