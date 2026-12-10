@@ -58,7 +58,11 @@ fun ForwrdApp(navController: NavHostController = rememberNavController()) {
                 HomeScreen(onStartRunClicked = {navController.navigate(ForwrdScreen.ActiveRun.name)})
             }
             composable(route = ForwrdScreen.ActiveRun.name) {
-                ActiveRunScreen()
+                ActiveRunScreen(
+                    onFinishClicked = {
+                        navController.popBackStack(ForwrdScreen.Home.name, false)
+                    }
+                )
             }
             composable(route = ForwrdScreen.History.name) {
                 HistoryScreen()
