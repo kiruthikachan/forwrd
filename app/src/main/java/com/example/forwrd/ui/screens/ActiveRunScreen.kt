@@ -49,6 +49,7 @@ import com.example.forwrd.ui.theme.MutedGreen
 import com.example.forwrd.ui.theme.OffWhite
 import com.example.forwrd.ui.theme.Orange
 import com.example.forwrd.ui.theme.SageGreen
+import com.example.forwrd.ui.viewmodel.AppViewModelProvider
 import com.example.forwrd.ui.viewmodel.RunUiState
 import com.example.forwrd.ui.viewmodel.RunViewModel
 import com.example.forwrd.ui.viewmodel.calculatePace
@@ -56,7 +57,7 @@ import com.example.forwrd.ui.viewmodel.calculateDistanceMiles
 import java.util.Locale
 
 @Composable
-fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel = viewModel()) {
+fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
     val runUiState by runViewModel.uiState.collectAsState()
     var showFinishDialogue by remember { mutableStateOf(false) }
     var wasPaused by remember {mutableStateOf(false)}
