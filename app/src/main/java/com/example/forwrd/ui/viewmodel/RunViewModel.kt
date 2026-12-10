@@ -4,7 +4,9 @@ import android.location.Location
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.forwrd.data.RouteEntity
 import com.example.forwrd.data.Routes
+import com.example.forwrd.data.RunEntity
 import com.example.forwrd.data.RunRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,6 +68,33 @@ class RunViewModel(private val runRepository: RunRepository) : ViewModel() {
         }
         timerJob?.cancel()
         _uiState.update { currentState -> currentState.copy(isPaused = false, isRunning = false) }
+    }
+
+    suspend fun saveRun(userId: String) {
+        val currentState = _uiState.value
+
+        val run = RunEntity(
+            userId = userId,
+            startTimeStamp = currentState.startTimestamp,
+            elapsedSeconds = currentState.elapsedSeconds,
+            distanceMeters = currentState.distanceMeters
+        )
+
+        val runId = runRepository.insertRun(run).toInt()
+        val routes = mutableListOf<RouteEntity>()
+
+        for (route in currentState.routes) {
+            routes.add(
+                RouteEntity(
+                    runId = runId,
+                    latitude = route.latitude,
+                    longitude = route.longitude,
+                    timestamp = route.timestamp,
+                    segment = route.segment
+                )
+            )
+        }
+        runRepository.insertRoutes(routes)
     }
 
     fun updateLocation(location: Location) {
