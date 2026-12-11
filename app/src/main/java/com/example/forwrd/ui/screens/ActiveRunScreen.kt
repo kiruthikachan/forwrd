@@ -36,12 +36,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.forwrd.data.Routes
 import com.example.forwrd.location.LocationTracker
 import com.example.forwrd.ui.theme.DarkGreen
 import com.example.forwrd.ui.theme.ForwrdTheme
@@ -55,7 +57,19 @@ import com.example.forwrd.ui.viewmodel.RunUiState
 import com.example.forwrd.ui.viewmodel.RunViewModel
 import com.example.forwrd.ui.viewmodel.calculatePace
 import com.example.forwrd.ui.viewmodel.calculateDistanceMiles
+import io.github.dellisd.spatialk.geojson.Position
 import kotlinx.coroutines.launch
+import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.camera.rememberCameraState
+import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.layers.CircleLayer
+import org.maplibre.compose.map.MaplibreMap
+import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.style.BaseStyle
+import io.github.dellisd.spatialk.geojson.Point
+import org.maplibre.compose.layers.LineLayer
+import io.github.dellisd.spatialk.geojson.LineString
 import java.util.Locale
 
 @Composable
@@ -109,7 +123,7 @@ fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         RunHeader()
         Spacer(modifier = Modifier.height(24.dp))
-        RunMap()
+        RunMap(routes = runUiState.routes)
         Spacer(modifier = Modifier.height(24.dp))
         RunMetrics(runUiState = runUiState)
         Spacer(modifier = Modifier.height(40.dp))
@@ -176,16 +190,81 @@ fun RunHeader() {
     }
 }
 
+//maplibre implementation from:
+//https://medium.com/@joy458963214/a-practical-guide-to-maplibre-compose-94a8cb6f79c4
 @Composable
-fun RunMap () {
-    Box(modifier = Modifier.fillMaxWidth().height(320.dp).background(color = MintGreen, shape = RoundedCornerShape(6.dp)),
-        contentAlignment = Alignment.Center)
-    {
-        //replace with visual map later
-        Text(text = " [ map / GPS route ]",
-            color = DarkGreen,
-            fontSize = 14.sp)
+fun RunMap (routes: List<Routes>) {
+    val cameraState = rememberCameraState()
+    val currentLocation = routes.lastOrNull()
+
+    LaunchedEffect(currentLocation) {
+        if (currentLocation != null) {
+            cameraState.position = CameraPosition(
+                target = Position(
+                    longitude = currentLocation.longitude,
+                    latitude = currentLocation.latitude
+                ),
+                zoom = 18.0
+            )
+        }
     }
+    MaplibreMap (
+        modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(6.dp)),
+            baseStyle = BaseStyle.Uri("https://tiles.openfreemap.org/styles/liberty"),
+        cameraState = cameraState) {
+
+        val segments = routes.groupBy { it.segment }
+        for ((segment, points) in segments) {
+            if (points.size >= 2) {
+                val positions = mutableListOf<Position>()
+                for (point in points) {
+                    positions.add(
+                        Position(
+                            longitude = point.longitude,
+                            latitude = point.latitude
+                        )
+                    )
+                }
+
+                val routeSource = rememberGeoJsonSource(
+                    data = GeoJsonData.Features(
+                        LineString(positions)
+                    )
+                )
+
+                LineLayer(
+                    id = "route-$segment",
+                    source = routeSource,
+                    color = const(DarkGreen),
+                    width = const(4.dp)
+                )
+            }
+        }
+
+        if (currentLocation != null) {
+            val dotSource = rememberGeoJsonSource(
+                data = GeoJsonData.Features(
+                    Point(Position(longitude = currentLocation.longitude,
+                        latitude = currentLocation.latitude))
+                )
+            )
+            CircleLayer(
+                id = "current-location",
+                source = dotSource,
+                color = const(DarkGreen),
+                radius = const(8.dp)
+            )
+        }
+    }
+
+//    Box(modifier = Modifier.fillMaxWidth().height(320.dp).background(color = MintGreen, shape = RoundedCornerShape(6.dp)),
+//        contentAlignment = Alignment.Center)
+//    {
+//        //replace with visual map later
+//        Text(text = " [ map / GPS route ]",
+//            color = DarkGreen,
+//            fontSize = 14.sp)
+//    }
 }
 
 @Composable
