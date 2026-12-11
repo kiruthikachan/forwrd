@@ -32,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,15 +50,18 @@ import com.example.forwrd.ui.theme.MutedGreen
 import com.example.forwrd.ui.theme.OffWhite
 import com.example.forwrd.ui.theme.Orange
 import com.example.forwrd.ui.theme.SageGreen
+import com.example.forwrd.ui.viewmodel.AppViewModelProvider
 import com.example.forwrd.ui.viewmodel.RunUiState
 import com.example.forwrd.ui.viewmodel.RunViewModel
 import com.example.forwrd.ui.viewmodel.calculatePace
 import com.example.forwrd.ui.viewmodel.calculateDistanceMiles
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
-fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel = viewModel()) {
+fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
     val runUiState by runViewModel.uiState.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
     var showFinishDialogue by remember { mutableStateOf(false) }
     var wasPaused by remember {mutableStateOf(false)}
 
@@ -135,7 +139,9 @@ fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel
                     onClick = {
                         showFinishDialogue = false
                         runViewModel.finishRun()
-                        onFinishClicked()
+                        coroutineScope.launch { runViewModel.saveRun("test_user")
+                            onFinishClicked()
+                        }
                     },
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
