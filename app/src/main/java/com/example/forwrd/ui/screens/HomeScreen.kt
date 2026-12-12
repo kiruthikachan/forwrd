@@ -58,6 +58,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.example.forwrd.ui.viewmodel.WeatherViewModel
 import kotlin.math.roundToInt
+import com.google.android.gms.location.CurrentLocationRequest
 
 @Composable
 fun HomeScreen(
@@ -160,8 +161,16 @@ fun WeatherCard(
         ) {
             locationMessage = "Getting location..."
 
+            val request = CurrentLocationRequest.Builder()
+                .setPriority(
+                    Priority.PRIORITY_HIGH_ACCURACY
+                )
+                .setMaxUpdateAgeMillis(300000L)
+                .setDurationMillis(15000L)
+                .build()
+
             locationClient.getCurrentLocation(
-                Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                request,
                 null
             ).addOnSuccessListener { location ->
                 if (location != null) {
@@ -179,7 +188,6 @@ fun WeatherCard(
             locationMessage = "Location permission denied"
         }
     }
-
     val permissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
