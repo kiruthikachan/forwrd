@@ -35,5 +35,14 @@ object AppViewModelProvider {
                 application.container.runRepository
             )
         }
+
+        initializer {
+            val application =
+                this[APPLICATION_KEY] as ForwrdApplication
+
+            HomeViewModel(
+                application.container.runRepository
+            )
+        }
     }
 }

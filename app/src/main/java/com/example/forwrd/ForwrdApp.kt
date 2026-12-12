@@ -127,14 +127,15 @@ fun ForwrdApp(
             composable(ForwrdScreen.Home.name) {
                 if (user != null) {
                     HomeScreen(
+                        userId = user.uid,
                         onStartRunClicked = {
                             navController.navigate(
                                 ForwrdScreen.ActiveRun.name
                             )
                         }
-                    )                }
+                    )
+                }
             }
-
             composable(ForwrdScreen.ActiveRun.name) {
                 if (user != null) {
                     ActiveRunScreen(
