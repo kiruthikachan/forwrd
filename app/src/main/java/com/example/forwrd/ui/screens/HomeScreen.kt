@@ -52,6 +52,7 @@ fun HomeHeader() {
             fontSize = 24.sp,
             color = OffWhite
         )
+        //placeholder
         Text(text = "good afternoon",
             fontSize = 14.sp,
             color = MutedGreen
@@ -63,9 +64,11 @@ fun HomeHeader() {
 fun WeatherCard() {
     Column(modifier = Modifier.fillMaxWidth().background(MintGreen, shape = RoundedCornerShape(6.dp)).padding(16.dp))
     {
+        //placeholder
         Text(text = "72°F · cloudy",
             fontSize = 20.sp,
             color = DarkGreen)
+        //placeholder
         Text(text = "good running weather",
             fontSize = 14.sp,
             color = MediumGreen)
