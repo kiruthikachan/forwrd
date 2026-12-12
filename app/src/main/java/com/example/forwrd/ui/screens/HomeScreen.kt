@@ -33,14 +33,27 @@ import com.example.forwrd.ui.theme.Orange
 import com.example.forwrd.ui.theme.SageGreen
 
 @Composable
-fun HomeScreen(onStartRunClicked: () -> Unit = {}) {
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+fun HomeScreen(
+    onStartRunClicked: () -> Unit = {}
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
         HomeHeader()
+
         Spacer(modifier = Modifier.height(16.dp))
+
         WeatherCard()
+
         Spacer(modifier = Modifier.height(24.dp))
+
         WeeklyProgress(onStartRunClicked = onStartRunClicked)
+
         Spacer(modifier = Modifier.height(24.dp))
+
         RecentRun()
     }
 }
