@@ -44,6 +44,20 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.text.SimpleDateFormat
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.example.forwrd.ui.viewmodel.WeatherViewModel
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(
@@ -123,21 +137,133 @@ fun HomeHeader() {
     }
 }
 
+@SuppressLint("MissingPermission")
 @Composable
-fun WeatherCard() {
-    Column(modifier = Modifier.fillMaxWidth().background(MintGreen, shape = RoundedCornerShape(6.dp)).padding(16.dp))
-    {
-        //placeholder
-        Text(text = "72°F · cloudy",
-            fontSize = 20.sp,
-            color = DarkGreen)
-        //placeholder
-        Text(text = "good running weather",
-            fontSize = 14.sp,
-            color = MediumGreen)
+fun WeatherCard(
+    weatherViewModel: WeatherViewModel = viewModel()
+) {
+    val context = LocalContext.current
+
+    val locationClient = remember {
+        LocationServices.getFusedLocationProviderClient(context)
+    }
+
+    var locationMessage by remember {
+        mutableStateOf("Getting location...")
+    }
+
+    fun getLocation() {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            locationMessage = "Getting location..."
+
+            locationClient.getCurrentLocation(
+                Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                null
+            ).addOnSuccessListener { location ->
+                if (location != null) {
+                    weatherViewModel.getWeather(
+                        location.latitude,
+                        location.longitude
+                    )
+                } else {
+                    locationMessage = "Location unavailable"
+                }
+            }.addOnFailureListener {
+                locationMessage = "Unable to get location"
+            }
+        } else {
+            locationMessage = "Location permission denied"
+        }
+    }
+
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                getLocation()
+            } else {
+                locationMessage = "Location permission denied"
+            }
+        }
+
+    LaunchedEffect(Unit) {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            getLocation()
+        } else {
+            permissionLauncher.launch(
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        }
+    }
+
+    val weather = weatherViewModel.weather
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                MintGreen,
+                RoundedCornerShape(6.dp)
+            )
+            .padding(16.dp)
+    ) {
+        when {
+            weatherViewModel.isLoading -> {
+                Text(
+                    "Loading weather...",
+                    color = DarkGreen
+                )
+            }
+
+            weatherViewModel.isError -> {
+                Text(
+                    "Unable to load weather",
+                    color = DarkGreen
+                )
+            }
+
+            weather != null -> {
+                Text(
+                    text = "${weather.temperature.roundToInt()}°F · " +
+                            getWeatherDescription(weather.weatherCode),
+                    fontSize = 20.sp,
+                    color = DarkGreen
+                )
+
+                Text(
+                    text = getRunningAdvice(
+                        weather.temperature,
+                        weather.weatherCode
+                    ),
+                    fontSize = 14.sp,
+                    color = MediumGreen
+                )
+
+                Text(
+                    text = "Weather by Open-Meteo",
+                    fontSize = 10.sp,
+                    color = MediumGreen
+                )
+            }
+
+            else -> {
+                Text(
+                    locationMessage,
+                    color = DarkGreen
+                )
+            }
+        }
     }
 }
-
 @Composable
 fun WeeklyProgress(
     weeklyDistance: Double,
@@ -271,5 +397,55 @@ fun RecentRun(run: RunEntity?) {
 
             Text(formattedPace, color = DarkGreen)
         }
+    }
+}
+
+fun getWeatherDescription(code: Int): String {
+    return when (code) {
+        0 -> "clear"
+        1 -> "mostly clear"
+        2 -> "partly cloudy"
+        3 -> "cloudy"
+        45, 48 -> "foggy"
+        51, 53, 55 -> "drizzle"
+        56, 57 -> "freezing drizzle"
+        61, 63, 65 -> "rain"
+        66, 67 -> "freezing rain"
+        71, 73, 75, 77 -> "snow"
+        80, 81, 82 -> "rain showers"
+        85, 86 -> "snow showers"
+        95, 96, 99 -> "thunderstorm"
+        else -> "unknown"
+    }
+}
+
+fun getRunningAdvice(
+    temperature: Double,
+    weatherCode: Int
+): String {
+    return when {
+        weatherCode in listOf(95, 96, 99) ->
+            "avoid outdoor running"
+
+        weatherCode in listOf(56, 57, 66, 67, 71, 73, 75, 77, 85, 86) ->
+            "watch out for slippery surfaces"
+
+        temperature >= 90 ->
+            "consider running indoors"
+
+        temperature <= 32 ->
+            "dress warmly and watch for ice"
+
+        weatherCode in listOf(61, 63, 65, 80, 81, 82) ->
+            "bring rain gear"
+
+        temperature >= 80 ->
+            "stay hydrated"
+
+        temperature < 50 ->
+            "wear an extra layer"
+
+        else ->
+            "check conditions before your run"
     }
 }
