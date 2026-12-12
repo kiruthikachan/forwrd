@@ -150,13 +150,13 @@ fun ForwrdApp(
 
             composable(ForwrdScreen.History.name) {
                 if (user != null) {
-                    HistoryScreen()
+                    HistoryScreen(userId = user.uid)
                 }
             }
 
             composable(ForwrdScreen.Stats.name) {
                 if (user != null) {
-                    StatsScreen()
+                    StatsScreen(userId = user.uid)
                 }
             }
         }
