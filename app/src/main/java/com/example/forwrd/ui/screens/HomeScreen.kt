@@ -19,8 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -362,7 +364,7 @@ fun GoalProgress(
             )
 
             Text(
-                text = "of ${goal.distanceMiles} mi",
+                text = "of ${goal.distanceMiles.toString().removeSuffix(".0")} mi",
                 fontSize = 18.sp,
                 color = MutedGreen
             )
@@ -534,6 +536,7 @@ fun EditGoalDialog(
         onDismissRequest = onDismiss,
         containerColor = MintGreen,
         titleContentColor = DarkGreen,
+        shape = RoundedCornerShape(12.dp),
         title = { Text("edit goal") },
         text = {
             Column {
@@ -555,12 +558,24 @@ fun EditGoalDialog(
                     value = distance,
                     onValueChange = { distance = it },
                     label = { Text("distance (mi)") },
-                    singleLine = true
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = DarkGreen,
+                        unfocusedBorderColor = MediumGreen,
+                        focusedLabelColor = DarkGreen,
+                        unfocusedLabelColor = MediumGreen,
+                        focusedTextColor = DarkGreen,
+                        unfocusedTextColor = DarkGreen,
+                        cursorColor = DarkGreen
+                    )
                 )
             }
         },
         confirmButton = {
             Button(
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Orange,
+                    contentColor = DarkGreen),
                 enabled = targetDistance != null &&
                         targetDistance.isFinite() &&
                         targetDistance > 0,

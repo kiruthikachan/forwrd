@@ -46,14 +46,14 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Text("Welcome back", color = Color.White)
+        Text("welcome back", color = Color.White)
 
         Spacer(modifier = Modifier.height(32.dp))
 
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Email") },
+            label = { Text("email") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             colors = fieldColors
@@ -64,7 +64,7 @@ fun LoginScreen(
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Password") },
+            label = { Text("password") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             colors = fieldColors,
@@ -80,7 +80,7 @@ fun LoginScreen(
                     }
                 ) {
                     Text(
-                        text = if (showPassword) "Hide" else "Show",
+                        text = if (showPassword) "hide" else "show",
                         color = Color.White
                     )
                 }
@@ -95,7 +95,7 @@ fun LoginScreen(
             enabled = !authViewModel.isLoading
         ) {
             Text(
-                text = "Forgot password?",
+                text = "forgot password?",
                 color = Color.White
             )
         }
@@ -109,7 +109,7 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             enabled = !authViewModel.isLoading
         ) {
-            Text("Log in")
+            Text("log in")
         }
 
         if (authViewModel.isLoading) {
@@ -140,7 +140,7 @@ fun LoginScreen(
             enabled = !authViewModel.isLoading
         ) {
             Text(
-                text = "Don't have an account? Sign up",
+                text = "don't have an account? sign up",
                 color = Color.White
             )
         }
