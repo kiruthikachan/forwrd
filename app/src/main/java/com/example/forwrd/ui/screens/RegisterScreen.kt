@@ -50,7 +50,7 @@ fun RegisterScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Create an account",
+            text = "create an account",
             color = Color.White
         )
 
@@ -59,7 +59,7 @@ fun RegisterScreen(
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Email") },
+            label = { Text("email") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             colors = fieldColors
@@ -70,7 +70,7 @@ fun RegisterScreen(
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Password") },
+            label = { Text("password") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             colors = fieldColors,
@@ -86,7 +86,7 @@ fun RegisterScreen(
                     }
                 ) {
                     Text(
-                        text = if (showPassword) "Hide" else "Show",
+                        text = if (showPassword) "hide" else "show",
                         color = Color.White
                     )
                 }
@@ -98,7 +98,7 @@ fun RegisterScreen(
         OutlinedTextField(
             value = confirmPassword,
             onValueChange = { confirmPassword = it },
-            label = { Text("Confirm Password") },
+            label = { Text("confirm password") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             colors = fieldColors,
@@ -114,7 +114,7 @@ fun RegisterScreen(
                     }
                 ) {
                     Text(
-                        text = if (showConfirmPassword) "Hide" else "Show",
+                        text = if (showConfirmPassword) "hide" else "show",
                         color = Color.White
                     )
                 }
@@ -127,7 +127,7 @@ fun RegisterScreen(
                 authViewModel.clearError()
 
                 if (password != confirmPassword) {
-                    passwordError = "Passwords do not match"
+                    passwordError = "passwords do not match"
                 } else {
                     passwordError = ""
                     authViewModel.register(email, password)
@@ -136,7 +136,7 @@ fun RegisterScreen(
             modifier = Modifier.fillMaxWidth(),
             enabled = !authViewModel.isLoading
         ) {
-            Text("Sign up")
+            Text("sign up")
         }
 
         if (authViewModel.isLoading) {
@@ -166,7 +166,7 @@ fun RegisterScreen(
             }
         ) {
             Text(
-                text = "Already have an account? Log in",
+                text = "already have an account? log in",
                 color = Color.White
             )
         }
