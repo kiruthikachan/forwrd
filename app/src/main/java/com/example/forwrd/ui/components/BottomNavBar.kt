@@ -15,9 +15,12 @@ import com.example.forwrd.ui.theme.*
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.forwrd.ui.theme.ForwrdTheme
 
-
 @Composable
-fun BottomNavBar (currentScreen: ForwrdScreen, onNavigate: (ForwrdScreen) -> Unit) {
+fun BottomNavBar(
+    currentScreen: ForwrdScreen,
+    onNavigate: (ForwrdScreen) -> Unit,
+    onLogoutClick: () -> Unit
+) {
     Column(modifier = Modifier.fillMaxWidth()
         .background(DarkGreen)
         .navigationBarsPadding()
@@ -35,6 +38,11 @@ fun BottomNavBar (currentScreen: ForwrdScreen, onNavigate: (ForwrdScreen) -> Uni
         NavItem (label = "stats",
             selected = currentScreen == ForwrdScreen.Stats,
             onClick = {onNavigate(ForwrdScreen.Stats)})
+        NavItem(
+            label = "log out",
+            selected = false,
+            onClick = onLogoutClick
+        )
         }
     }
 }
@@ -57,7 +65,8 @@ fun BottomNavBarPreview() {
     ForwrdTheme {
         BottomNavBar(
             currentScreen = ForwrdScreen.Home,
-            onNavigate = {}
+            onNavigate = {},
+            onLogoutClick = {}
         )
     }
 }

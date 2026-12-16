@@ -71,6 +71,7 @@ import io.github.dellisd.spatialk.geojson.Point
 import org.maplibre.compose.layers.LineLayer
 import io.github.dellisd.spatialk.geojson.LineString
 import java.util.Locale
+import com.google.firebase.auth.FirebaseAuth
 
 @Composable
 fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
@@ -153,8 +154,14 @@ fun ActiveRunScreen(onFinishClicked: () -> Unit = {}, runViewModel: RunViewModel
                     onClick = {
                         showFinishDialogue = false
                         runViewModel.finishRun()
-                        coroutineScope.launch { runViewModel.saveRun("test_user")
-                            onFinishClicked()
+
+                        coroutineScope.launch {
+                            val userId = FirebaseAuth.getInstance().currentUser?.uid
+
+                            if (userId != null) {
+                                runViewModel.saveRun(userId)
+                                onFinishClicked()
+                            }
                         }
                     },
                     shape = RoundedCornerShape(8.dp),

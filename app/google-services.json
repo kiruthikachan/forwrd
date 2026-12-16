@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1070584983486",
+    "project_id": "forwrd-fc661",
+    "storage_bucket": "forwrd-fc661.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1070584983486:android:33a169cf62641a2cee13ef",
+        "android_client_info": {
+          "package_name": "com.example.forwrd"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCmxO56EGURTKrVHmepDgcUvcwFAWB1PI0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

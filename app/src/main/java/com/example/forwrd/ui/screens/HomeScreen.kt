@@ -1,6 +1,5 @@
 package com.example.forwrd.ui.screens
 
-import android.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,20 +30,99 @@ import com.example.forwrd.ui.theme.MutedGreen
 import com.example.forwrd.ui.theme.OffWhite
 import com.example.forwrd.ui.theme.Orange
 import com.example.forwrd.ui.theme.SageGreen
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.forwrd.data.RunEntity
+import com.example.forwrd.ui.viewmodel.HomeViewModel
+import com.example.forwrd.ui.viewmodel.AppViewModelProvider
+import com.example.forwrd.ui.viewmodel.calculateDistanceMiles
+import com.example.forwrd.ui.viewmodel.calculatePace
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.text.SimpleDateFormat
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.example.forwrd.ui.viewmodel.WeatherViewModel
+import kotlin.math.roundToInt
+import com.google.android.gms.location.CurrentLocationRequest
 
 @Composable
-fun HomeScreen(onStartRunClicked: () -> Unit = {}) {
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+fun HomeScreen(
+    userId: String,
+    onStartRunClicked: () -> Unit = {},
+    homeViewModel: HomeViewModel =
+        viewModel(factory = AppViewModelProvider.Factory)
+) {
+    val runsFlow = remember(userId, homeViewModel) {
+        homeViewModel.getRuns(userId)
+    }
+
+    val runs by key(userId) {
+        runsFlow.collectAsState(initial = emptyList())
+    }
+
+    val calendar = Calendar.getInstance().apply {
+        firstDayOfWeek = Calendar.MONDAY
+        set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+
+    val startOfWeek = calendar.timeInMillis
+
+    val weeklyRuns = runs.filter {
+        it.startTimeStamp >= startOfWeek &&
+                it.startTimeStamp <= System.currentTimeMillis()
+    }
+
+    val weeklyDistance = calculateDistanceMiles(
+        weeklyRuns.sumOf { it.distanceMeters }
+    )
+
+    val recentRun = runs.maxByOrNull {
+        it.startTimeStamp
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
         HomeHeader()
+
         Spacer(modifier = Modifier.height(16.dp))
+
         WeatherCard()
+
         Spacer(modifier = Modifier.height(24.dp))
-        WeeklyProgress(onStartRunClicked = onStartRunClicked)
+
+        WeeklyProgress(
+            weeklyDistance = weeklyDistance,
+            onStartRunClicked = onStartRunClicked
+        )
+
         Spacer(modifier = Modifier.height(24.dp))
-        RecentRun()
+
+        RecentRun(run = recentRun)
     }
 }
-
 @Composable
 fun HomeHeader() {
     Column() {
@@ -60,93 +138,322 @@ fun HomeHeader() {
     }
 }
 
+@SuppressLint("MissingPermission")
 @Composable
-fun WeatherCard() {
-    Column(modifier = Modifier.fillMaxWidth().background(MintGreen, shape = RoundedCornerShape(6.dp)).padding(16.dp))
-    {
-        //placeholder
-        Text(text = "72°F · cloudy",
-            fontSize = 20.sp,
-            color = DarkGreen)
-        //placeholder
-        Text(text = "good running weather",
-            fontSize = 14.sp,
-            color = MediumGreen)
+fun WeatherCard(
+    weatherViewModel: WeatherViewModel = viewModel()
+) {
+    val context = LocalContext.current
+
+    val locationClient = remember {
+        LocationServices.getFusedLocationProviderClient(context)
+    }
+
+    var locationMessage by remember {
+        mutableStateOf("Getting location...")
+    }
+
+    fun getLocation() {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            locationMessage = "Getting location..."
+
+            val request = CurrentLocationRequest.Builder()
+                .setPriority(
+                    Priority.PRIORITY_HIGH_ACCURACY
+                )
+                .setMaxUpdateAgeMillis(300000L)
+                .setDurationMillis(15000L)
+                .build()
+
+            locationClient.getCurrentLocation(
+                request,
+                null
+            ).addOnSuccessListener { location ->
+                if (location != null) {
+                    weatherViewModel.getWeather(
+                        location.latitude,
+                        location.longitude
+                    )
+                } else {
+                    locationMessage = "Location unavailable"
+                }
+            }.addOnFailureListener {
+                locationMessage = "Unable to get location"
+            }
+        } else {
+            locationMessage = "Location permission denied"
+        }
+    }
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                getLocation()
+            } else {
+                locationMessage = "Location permission denied"
+            }
+        }
+
+    LaunchedEffect(Unit) {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            getLocation()
+        } else {
+            permissionLauncher.launch(
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        }
+    }
+
+    val weather = weatherViewModel.weather
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                MintGreen,
+                RoundedCornerShape(6.dp)
+            )
+            .padding(16.dp)
+    ) {
+        when {
+            weatherViewModel.isLoading -> {
+                Text(
+                    "Loading weather...",
+                    color = DarkGreen
+                )
+            }
+
+            weatherViewModel.isError -> {
+                Text(
+                    "Unable to load weather",
+                    color = DarkGreen
+                )
+            }
+
+            weather != null -> {
+                Text(
+                    text = "${weather.temperature.roundToInt()}°F · " +
+                            getWeatherDescription(weather.weatherCode),
+                    fontSize = 20.sp,
+                    color = DarkGreen
+                )
+
+                Text(
+                    text = getRunningAdvice(
+                        weather.temperature,
+                        weather.weatherCode
+                    ),
+                    fontSize = 14.sp,
+                    color = MediumGreen
+                )
+
+                Text(
+                    text = "Weather by Open-Meteo",
+                    fontSize = 10.sp,
+                    color = MediumGreen
+                )
+            }
+
+            else -> {
+                Text(
+                    locationMessage,
+                    color = DarkGreen
+                )
+            }
+        }
     }
 }
-
 @Composable
-fun WeeklyProgress(onStartRunClicked: () -> Unit) {
+fun WeeklyProgress(
+    weeklyDistance: Double,
+    onStartRunClicked: () -> Unit
+) {
+    val weeklyGoal = 10.0
+
+    val progress = (weeklyDistance / weeklyGoal)
+        .toFloat()
+        .coerceIn(0f, 1f)
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "this week",
             fontSize = 18.sp,
             color = MutedGreen
         )
+
         Spacer(modifier = Modifier.height(12.dp))
+
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "8.4 mi",
+                text = String.format(
+                    Locale.US,
+                    "%.2f mi",
+                    weeklyDistance
+                ),
                 fontSize = 32.sp,
                 color = MutedGreen
             )
+
             Text(
                 text = "of 10 mi",
                 fontSize = 18.sp,
                 color = MutedGreen
             )
+
             Spacer(modifier = Modifier.height(8.dp))
+
             LinearProgressIndicator(
-                progress = { 0.84f },
-                modifier = Modifier.fillMaxWidth(0.60f).height(8.dp),
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth(0.60f)
+                    .height(8.dp),
                 color = Orange,
                 trackColor = SageGreen,
                 gapSize = 0.dp,
                 drawStopIndicator = {}
             )
+
             Spacer(modifier = Modifier.height(12.dp))
-            Button(onClick = onStartRunClicked) { Text("start run",
-                fontSize = 16.sp) }
+
+            Button(onClick = onStartRunClicked) {
+                Text(
+                    "start run",
+                    fontSize = 16.sp
+                )
+            }
         }
     }
 }
-
 @Composable
-fun RecentRun() {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(text = "recent run",
-            fontSize = 16.sp,
-            color = OffWhite)
-    }
+fun RecentRun(run: RunEntity?) {
+    Text(
+        text = "recent run",
+        fontSize = 16.sp,
+        color = OffWhite
+    )
+
     Spacer(modifier = Modifier.height(8.dp))
-    Column(modifier = Modifier.fillMaxWidth().background(SageGreen).padding(16.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = "september 21",
-                color = DarkGreen)
-            Text(text = "29:14",
-                color = DarkGreen)
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = "3.2 mi",
-                color = DarkGreen)
-            Text(text = "9:08 / mi",
-                color = DarkGreen)
 
+    if (run == null) {
+        Text("No runs yet", color = MutedGreen)
+        return
+    }
+
+    val distance = calculateDistanceMiles(run.distanceMeters)
+
+    val date = SimpleDateFormat(
+        "MMMM d",
+        Locale.US
+    ).format(Date(run.startTimeStamp))
+
+    val duration = String.format(
+        Locale.US,
+        "%02d:%02d",
+        run.elapsedSeconds / 60,
+        run.elapsedSeconds % 60
+    )
+
+    val formattedPace = if (distance >= 0.01) {
+        val pace = calculatePace(run.elapsedSeconds, distance)
+
+        String.format(
+            Locale.US,
+            "%02d:%02d / mi",
+            pace / 60,
+            pace % 60
+        )
+    } else {
+        "--:-- / mi"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SageGreen)
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(date, color = DarkGreen)
+            Text(duration, color = DarkGreen)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = String.format(Locale.US, "%.2f mi", distance),
+                color = DarkGreen
+            )
+
+            Text(formattedPace, color = DarkGreen)
         }
     }
 }
 
-@Preview(showBackground = true)
-@Composable
-fun HomeScreenPreview() {
-    ForwrdTheme {
-        Surface(color = DarkGreen) {
-            HomeScreen()
-        }
+fun getWeatherDescription(code: Int): String {
+    return when (code) {
+        0 -> "clear"
+        1 -> "mostly clear"
+        2 -> "partly cloudy"
+        3 -> "cloudy"
+        45, 48 -> "foggy"
+        51, 53, 55 -> "drizzle"
+        56, 57 -> "freezing drizzle"
+        61, 63, 65 -> "rain"
+        66, 67 -> "freezing rain"
+        71, 73, 75, 77 -> "snow"
+        80, 81, 82 -> "rain showers"
+        85, 86 -> "snow showers"
+        95, 96, 99 -> "thunderstorm"
+        else -> "unknown"
+    }
+}
+
+fun getRunningAdvice(
+    temperature: Double,
+    weatherCode: Int
+): String {
+    return when {
+        weatherCode in listOf(95, 96, 99) ->
+            "avoid outdoor running"
+
+        weatherCode in listOf(56, 57, 66, 67, 71, 73, 75, 77, 85, 86) ->
+            "watch out for slippery surfaces"
+
+        temperature >= 90 ->
+            "consider running indoors"
+
+        temperature <= 32 ->
+            "dress warmly and watch for ice"
+
+        weatherCode in listOf(61, 63, 65, 80, 81, 82) ->
+            "bring rain gear"
+
+        temperature >= 80 ->
+            "stay hydrated"
+
+        temperature < 50 ->
+            "wear an extra layer"
+
+        else ->
+            "check conditions before your run"
     }
 }
