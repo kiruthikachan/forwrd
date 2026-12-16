@@ -3,6 +3,7 @@ package com.example.forwrd.data
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
@@ -13,6 +14,12 @@ interface RunDao {
 
     @Insert
     suspend fun insertRoutes(routes: List<RouteEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveGoal(goal: GoalEntity)
+
+    @Query("SELECT * FROM goals WHERE userId = :userId")
+    fun getGoal(userId: String): Flow<GoalEntity?>
 
     @Query("SELECT * FROM runs WHERE userId = :userId ORDER BY startTimeStamp DESC")
     fun getAllRuns(userId: String) : Flow<List<RunEntity>>

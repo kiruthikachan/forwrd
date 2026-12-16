@@ -7,6 +7,10 @@ class OfflineRunRepository(private val runDao: RunDao): RunRepository {
 
     override suspend fun insertRoutes(routes: List<RouteEntity>) = runDao.insertRoutes(routes)
 
+    override suspend fun saveGoal(goal: GoalEntity) = runDao.saveGoal(goal)
+
+    override fun getGoal(userId: String): Flow<GoalEntity?> = runDao.getGoal(userId)
+
     override fun getAllRuns(userId: String) = runDao.getAllRuns(userId)
 
     override fun getRun(runId: Int, userId: String) = runDao.getRun(runId, userId)
