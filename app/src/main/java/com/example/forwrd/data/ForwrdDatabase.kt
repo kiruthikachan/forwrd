@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 
 @Database(
-    entities = [RunEntity::class, RouteEntity::class],
-    version = 1,
+    entities = [RunEntity::class, RouteEntity::class, GoalEntity::class],
+    version = 2,
     exportSchema = false
 )
 abstract class ForwrdDatabase : RoomDatabase() {
@@ -18,6 +20,16 @@ abstract class ForwrdDatabase : RoomDatabase() {
         @Volatile
         private var Instance: ForwrdDatabase?=null
 
+        private val MIGRATION_1_2 = object : Migration(1,2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE goals (" +
+                    "userId TEXT NOT NULL PRIMARY KEY, " +
+                    "distanceMiles REAL NOT NULL, " +
+                    "period TEXT NOT NULL)"
+                )
+            }
+        }
         fun getDatabase(context: Context): ForwrdDatabase {
             return Instance?: synchronized(this) {
                 //avoids making duplicate instances
@@ -27,6 +39,7 @@ abstract class ForwrdDatabase : RoomDatabase() {
                     ForwrdDatabase::class.java,
                     "forwrd_database"
                 )
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                     .also { Instance=it }
             }

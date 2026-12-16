@@ -1,5 +1,10 @@
 package com.example.forwrd.ui.screens
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,53 +17,50 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.forwrd.data.GoalEntity
+import com.example.forwrd.data.RunEntity
 import com.example.forwrd.ui.theme.DarkGreen
-import com.example.forwrd.ui.theme.ForwrdTheme
 import com.example.forwrd.ui.theme.MediumGreen
 import com.example.forwrd.ui.theme.MintGreen
 import com.example.forwrd.ui.theme.MutedGreen
 import com.example.forwrd.ui.theme.OffWhite
 import com.example.forwrd.ui.theme.Orange
 import com.example.forwrd.ui.theme.SageGreen
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.key
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.forwrd.data.RunEntity
-import com.example.forwrd.ui.viewmodel.HomeViewModel
 import com.example.forwrd.ui.viewmodel.AppViewModelProvider
+import com.example.forwrd.ui.viewmodel.HomeViewModel
+import com.example.forwrd.ui.viewmodel.WeatherViewModel
 import com.example.forwrd.ui.viewmodel.calculateDistanceMiles
 import com.example.forwrd.ui.viewmodel.calculatePace
+import com.google.android.gms.location.CurrentLocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.text.SimpleDateFormat
-import android.Manifest
-import android.annotation.SuppressLint
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
-import com.example.forwrd.ui.viewmodel.WeatherViewModel
 import kotlin.math.roundToInt
-import com.google.android.gms.location.CurrentLocationRequest
 
 @Composable
 fun HomeScreen(
@@ -75,24 +77,41 @@ fun HomeScreen(
         runsFlow.collectAsState(initial = emptyList())
     }
 
+    val goalFlow = remember(userId, homeViewModel) {
+        homeViewModel.getGoal(userId)
+    }
+
+    val savedGoal by key(userId) {
+        goalFlow.collectAsState(initial = null)
+    }
+
+    val goal = savedGoal ?: GoalEntity(userId = userId)
+
+    var showGoalDialog by remember(userId) {
+        mutableStateOf(false)
+    }
+
     val calendar = Calendar.getInstance().apply {
-        firstDayOfWeek = Calendar.MONDAY
-        set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        if (goal.period == "monthly") {
+            set(Calendar.DAY_OF_MONTH, 1)
+        } else {
+            firstDayOfWeek = Calendar.MONDAY
+            set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        }
         set(Calendar.HOUR_OF_DAY, 0)
         set(Calendar.MINUTE, 0)
         set(Calendar.SECOND, 0)
         set(Calendar.MILLISECOND, 0)
     }
 
-    val startOfWeek = calendar.timeInMillis
-
-    val weeklyRuns = runs.filter {
-        it.startTimeStamp >= startOfWeek &&
+    val startOfPeriod = calendar.timeInMillis
+    val periodRuns = runs.filter {
+        it.startTimeStamp >= startOfPeriod &&
                 it.startTimeStamp <= System.currentTimeMillis()
     }
 
-    val weeklyDistance = calculateDistanceMiles(
-        weeklyRuns.sumOf { it.distanceMeters }
+    val periodDistance = calculateDistanceMiles(
+        periodRuns.sumOf { it.distanceMeters }
     )
 
     val recentRun = runs.maxByOrNull {
@@ -113,25 +132,46 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        WeeklyProgress(
-            weeklyDistance = weeklyDistance,
-            onStartRunClicked = onStartRunClicked
+        GoalProgress(
+            periodDistance = periodDistance,
+            goal = goal,
+            onStartRunClicked = onStartRunClicked,
+            onEditGoalClicked = { showGoalDialog = true }
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
         RecentRun(run = recentRun)
     }
+
+    if (showGoalDialog) {
+        EditGoalDialog(
+            goal = goal,
+            onDismiss = { showGoalDialog = false },
+            onSave = { updatedGoal ->
+                homeViewModel.saveGoal(updatedGoal)
+                showGoalDialog = false
+            }
+        )
+    }
 }
+
 @Composable
 fun HomeHeader() {
-    Column() {
-        Text(text = "forwrd",
+    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    val greeting = when {
+        hour < 12 -> "good morning"
+        hour < 18 -> "good afternoon"
+        else -> "good evening"
+    }
+    Column {
+        Text(
+            text = "forwrd",
             fontSize = 24.sp,
             color = OffWhite
         )
-        //placeholder
-        Text(text = "good afternoon",
+        Text(
+            text = greeting,
             fontSize = 14.sp,
             color = MutedGreen
         )
@@ -188,6 +228,7 @@ fun WeatherCard(
             locationMessage = "Location permission denied"
         }
     }
+
     val permissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
@@ -272,23 +313,37 @@ fun WeatherCard(
         }
     }
 }
-@Composable
-fun WeeklyProgress(
-    weeklyDistance: Double,
-    onStartRunClicked: () -> Unit
-) {
-    val weeklyGoal = 10.0
 
-    val progress = (weeklyDistance / weeklyGoal)
+@Composable
+fun GoalProgress(
+    periodDistance: Double,
+    goal: GoalEntity,
+    onStartRunClicked: () -> Unit,
+    onEditGoalClicked: () -> Unit
+) {
+    val progress = (periodDistance / goal.distanceMiles)
         .toFloat()
         .coerceIn(0f, 1f)
-
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "this week",
-            fontSize = 18.sp,
-            color = MutedGreen
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (goal.period == "monthly") "this month"
+                else "this week",
+                fontSize = 18.sp,
+                color = MutedGreen
+            )
+
+            TextButton(onClick = onEditGoalClicked) {
+                Text(
+                    text = "edit goal",
+                    color = Orange
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -300,14 +355,14 @@ fun WeeklyProgress(
                 text = String.format(
                     Locale.US,
                     "%.2f mi",
-                    weeklyDistance
+                    periodDistance
                 ),
                 fontSize = 32.sp,
                 color = MutedGreen
             )
 
             Text(
-                text = "of 10 mi",
+                text = "of ${goal.distanceMiles} mi",
                 fontSize = 18.sp,
                 color = MutedGreen
             )
@@ -336,6 +391,7 @@ fun WeeklyProgress(
         }
     }
 }
+
 @Composable
 fun RecentRun(run: RunEntity?) {
     Text(
@@ -456,4 +512,76 @@ fun getRunningAdvice(
         else ->
             "check conditions before your run"
     }
+}
+
+@Composable
+fun EditGoalDialog(
+    goal: GoalEntity,
+    onDismiss: () -> Unit,
+    onSave: (GoalEntity) -> Unit
+) {
+    var distance by remember {
+        mutableStateOf(goal.distanceMiles.toString())
+    }
+
+    var period by remember {
+        mutableStateOf(goal.period)
+    }
+
+    val targetDistance = distance.toDoubleOrNull()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MintGreen,
+        titleContentColor = DarkGreen,
+        title = { Text("edit goal") },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = period == "weekly",
+                        onClick = { period = "weekly" }
+                    )
+                    Text("weekly", color = DarkGreen)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = period == "monthly",
+                        onClick = { period = "monthly" }
+                    )
+                    Text("monthly", color = DarkGreen)
+                }
+                OutlinedTextField(
+                    value = distance,
+                    onValueChange = { distance = it },
+                    label = { Text("distance (mi)") },
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = targetDistance != null &&
+                        targetDistance.isFinite() &&
+                        targetDistance > 0,
+                onClick = {
+                    if (targetDistance != null) {
+                        onSave(
+                            goal.copy(
+                                distanceMiles = targetDistance,
+                                period = period
+                            )
+                        )
+                    }
+                }
+            ) {
+                Text("save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("cancel", color = DarkGreen)
+            }
+        }
+    )
 }

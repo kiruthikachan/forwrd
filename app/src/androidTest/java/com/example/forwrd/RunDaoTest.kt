@@ -3,8 +3,8 @@ package com.example.forwrd
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.forwrd.data.ForwrdDatabase
+import com.example.forwrd.data.GoalEntity
 import com.example.forwrd.data.RouteEntity
-import com.example.forwrd.data.Routes
 import com.example.forwrd.data.RunDao
 import com.example.forwrd.data.RunEntity
 import kotlinx.coroutines.flow.first
@@ -156,4 +156,59 @@ class RunDaoTest {
 
         }
     }
+
+    @Test
+    fun insertGoalTest() = runBlocking {
+        val goal = GoalEntity(
+            userId = "test_user",
+            distanceMiles = 15.0,
+            period = "weekly"
+        )
+        runDao.saveGoal(goal)
+        val savedGoal = runDao.getGoal("test_user").first()
+        assertEquals(goal, savedGoal)
+    }
+
+    @Test
+    fun updateGoal() = runBlocking {
+        val goal = GoalEntity(
+            userId = "test_user",
+            distanceMiles = 10.0,
+            period = "weekly"
+        )
+
+        runDao.saveGoal(goal)
+        val updatedGoal = goal.copy(
+            distanceMiles = 40.0,
+            period = "monthly"
+        )
+        runDao.saveGoal(updatedGoal)
+        val savedGoal = runDao.getGoal("test_user").first()
+        assertEquals(updatedGoal, savedGoal)
+    }
+
+    @Test
+    fun userSpecificGoalTest() = runBlocking {
+        val goal1 = GoalEntity(
+            userId = "user1",
+            distanceMiles = 10.0,
+            period = "weekly"
+        )
+
+        val goal2 = GoalEntity(
+            userId = "user2",
+            distanceMiles = 30.0,
+            period = "monthly"
+        )
+
+        runDao.saveGoal(goal1)
+        runDao.saveGoal(goal2)
+
+        val savedGoal1 = runDao.getGoal("user1").first()
+        val savedGoal2 = runDao.getGoal("user2").first()
+
+        assertEquals(goal1, savedGoal1)
+        assertEquals(goal2, savedGoal2)
+    }
+
 }
